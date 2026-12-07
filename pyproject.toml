@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ui-layer-splitter"
 version = "0.1.0"
-description = "单张 UI 图拆成可编辑的分层形状 PSD"
+description = "矢量图转 PSD：位图 / UI 图拆成可编辑的分层形状 PSD"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
