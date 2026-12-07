@@ -118,7 +118,7 @@ def convert(src_path, params):
 
 PAGE = r"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>小肥鱼 · UI 拆层器</title>
+<title>矢量图转 PSD</title>
 <style>
 :root{--bg:#12141a;--panel:#1b1f27;--panel2:#222835;--line:#2f3745;--txt:#e7ecf3;
 --dim:#93a0b4;--acc:#4ea1ff;--ok:#3ddc84;--warn:#ffb020}
@@ -179,7 +179,7 @@ border-radius:8px;padding:7px 8px;cursor:pointer;margin:6px 0}
 #queue .bad{color:#ff7a7a}
 #queue .now{color:var(--warn)}
 </style></head><body>
-<header><h1>小肥鱼 · UI 拆层器</h1>
+<header><h1>矢量图转 PSD</h1>
 <span class="tag">本地运行 · 不联网</span>
 <span id="status" style="margin-left:auto"></span></header>
 <main>
