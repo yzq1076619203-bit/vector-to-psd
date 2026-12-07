@@ -38,8 +38,10 @@
 **③ pip 安装**
 
 ```bash
-pip install vector-to-psd
+# 从 Releases 下载 vector_to_psd-0.0.1-py3-none-any.whl 后本地安装
+pip install vector_to_psd-0.0.1-py3-none-any.whl
 vector-to-psd examples/demo_button.png --mode color:fine
+vector-to-psd-server          # 启动网页界面
 ```
 
 兼容性：Windows 10 / 11（64 位）；Python 3.9 ~ 3.13 均可，依赖按 Python 版本自动选（例如 psd-tools 在 3.11+ 装新版、3.9/3.10 自动装 1.24）。macOS / Linux 未测试，理论可用。
