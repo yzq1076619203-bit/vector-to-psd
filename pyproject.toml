@@ -1,0 +1,27 @@
+﻿[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ui-layer-splitter"
+version = "0.1.0"
+description = "单张 UI 图拆成可编辑的分层形状 PSD"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "Pillow>=10.0",
+    "psd-tools>=1.9",
+    "scikit-image>=0.22",
+]
+
+[project.scripts]
+ui-layer-splitter = "uilayersplitter.__main__:main"
+
+[tool.setuptools]
+packages = ["uilayersplitter", "uilayersplitter.linearc"]
+
+[tool.setuptools.package-data]
+uilayersplitter = ["../assets/template.psd"]
