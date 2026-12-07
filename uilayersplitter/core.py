@@ -26,8 +26,7 @@ from PIL import Image, ImageChops  # noqa: E402
 
 CACHE = os.path.join(os.environ.get("UILAYER_CACHE") or
                      os.path.join(os.path.expanduser("~"), ".ui-layer-splitter"), "templates")
-MASTER_TPL = os.environ.get("UILAYER_TEMPLATE") or os.path.join(
-    _PKG_DIR, os.pardir, "assets", "template.psd")
+MASTER_TPL = os.path.join(_PKG_DIR, "assets", "template.psd")
 
 
 # ---------------------------------------------------------------- 掩膜

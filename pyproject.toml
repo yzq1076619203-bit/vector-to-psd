@@ -1,4 +1,4 @@
-﻿[build-system]
+[build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
@@ -24,4 +24,4 @@ ui-layer-splitter = "uilayersplitter.__main__:main"
 packages = ["uilayersplitter", "uilayersplitter.linearc"]
 
 [tool.setuptools.package-data]
-uilayersplitter = ["../assets/template.psd"]
+uilayersplitter = ["assets/*.psd"]

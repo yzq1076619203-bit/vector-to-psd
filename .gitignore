@@ -1,8 +1,13 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 out/
 _t/
 *.psd
 !assets/template.psd
+!uilayersplitter/assets/template.psd
+*_preview.png
+*.egg-info/
+build/
+dist/
 *.log
 .venv/
