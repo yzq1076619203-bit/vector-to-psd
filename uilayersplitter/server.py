@@ -434,12 +434,23 @@ def port_in_use(port):
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 def main():
-    port = int(os.environ.get("UI2PSD_PORT", PORT_DEFAULT))
+    port = int(os.environ.get("UILAYER_PORT") or os.environ.get("UI2PSD_PORT") or PORT_DEFAULT)
     if port_in_use(port):
-        print("already running on", port)
+        # 已经有实例在跑：直接把界面打开，不静默退出
+        print("already running on", port, flush=True)
+        try:
+            import webbrowser
+            webbrowser.open("http://127.0.0.1:%d" % port)
+        except Exception:
+            pass
         return
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print("ui2psd on http://127.0.0.1:%d" % port, flush=True)
+    try:
+        import webbrowser
+        webbrowser.open("http://127.0.0.1:%d" % port)
+    except Exception:
+        pass
     srv.serve_forever()
 
 if __name__ == "__main__":

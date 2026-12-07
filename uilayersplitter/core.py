@@ -27,6 +27,14 @@ from PIL import Image, ImageChops  # noqa: E402
 CACHE = os.path.join(os.environ.get("UILAYER_CACHE") or
                      os.path.join(os.path.expanduser("~"), ".ui-layer-splitter"), "templates")
 MASTER_TPL = os.path.join(_PKG_DIR, "assets", "template.psd")
+if not os.path.exists(MASTER_TPL):  # PyInstaller onefile/onedir
+    _mei = getattr(sys, "_MEIPASS", "")
+    for _cand in (os.path.join(_mei, "uilayersplitter", "assets", "template.psd"),
+                  os.path.join(_mei, "assets", "template.psd")):
+        if _cand and os.path.exists(_cand):
+            MASTER_TPL = _cand
+            break
+PYLIBS = os.environ.get("UILAYER_PYLIBS", "")
 
 
 # ---------------------------------------------------------------- 掩膜
@@ -216,7 +224,10 @@ SIMPLE_LABELS = {0: "还原", 1: "差不多", 2: "一般般", 3: "敷衍"}
 
 
 def trace_group(sel, ss, do_smooth=True, geometry=True, simplify=2, k=1.0):
-    from linearc_all import fit_ring
+    try:  # 包内相对导入（pip / PyInstaller 打包后用这条）
+        from .linearc.linearc_all import fit_ring
+    except Exception:  # 直接跑脚本时
+        from linearc_all import fit_ring
     from outline_smooth import smooth_ring
     tl, tc, re_ = SIMPLE_LEVELS.get(int(simplify), SIMPLE_LEVELS[2])
     # 内部放大 k 倍后，同一份容差在原图上就是 tl*k 像素；按 k 放宽可让锚点数基本不变

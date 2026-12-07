@@ -11,3 +11,7 @@ build/
 dist/
 *.log
 .venv/
+.venv310/
+venv/
+*.spec
+.pytest_cache/

@@ -25,6 +25,25 @@
 
 ![装饰件分层](docs/preview_3_decor.png)
 
+## 安装（三种，挑一种）
+
+**① 免安装版（不需要 Python，推荐给只想用的人）**
+
+去 [Releases](https://github.com/yzq1076619203-bit/vector-to-psd/releases) 下载 `vector-to-psd-0.0.1-win64.zip`，解压后双击 `vector-to-psd.exe`，浏览器会自动打开 `http://127.0.0.1:8791`。
+
+**② 一键安装（本机已有 Python 3.9 ~ 3.13）**
+
+双击 `install_windows.bat`（自动建虚拟环境并装依赖），装完双击 `run_server.bat` 启动界面。
+
+**③ pip 安装**
+
+```bash
+pip install vector-to-psd
+vector-to-psd examples/demo_button.png --mode color:fine
+```
+
+兼容性：Windows 10 / 11（64 位）；Python 3.9 ~ 3.13 均可，依赖按 Python 版本自动选（例如 psd-tools 在 3.11+ 装新版、3.9/3.10 自动装 1.24）。macOS / Linux 未测试，理论可用。
+
 ## 快速开始
 
 ```bash

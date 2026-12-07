@@ -6,14 +6,19 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-sys.path.insert(0, r"E:\大肥鱼\pylibs")
+import os as _os
+if _os.environ.get("UILAYER_PYLIBS"):
+    sys.path.insert(0, _os.environ["UILAYER_PYLIBS"])
 sys.path.insert(0, r"E:\大肥鱼\tools")
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-import linearc_all as LL
+try:
+    from . import linearc_all as LL
+except Exception:
+    import linearc_all as LL
 from outline_smooth import ring_stats, smooth_ring
 
 ART = os.environ.get("ART", "")

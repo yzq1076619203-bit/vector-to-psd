@@ -7,7 +7,9 @@ import sys
 import cv2
 import numpy as np
 
-sys.path.insert(0, r"E:\大肥鱼\pylibs")
+import os as _os
+if _os.environ.get("UILAYER_PYLIBS"):
+    sys.path.insert(0, _os.environ["UILAYER_PYLIBS"])
 from PIL import Image
 
 SS = 4
