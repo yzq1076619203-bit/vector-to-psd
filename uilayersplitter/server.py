@@ -79,7 +79,8 @@ def convert(src_path, params):
 
     spec, im = core.build_spec(
         src_path,
-        ss=int(params.get("ss") or 0) or None,
+        ss=int(params.get("ss",
+            colors=int(params.get("colors", 8)) or 0) or None,
         alpha_thr=int(params.get("alpha", 150)),
         color_thr=int(params.get("color", 26)),
         min_area=int(params.get("min_area", 55)),
@@ -200,10 +201,11 @@ border-radius:8px;padding:7px 8px;cursor:pointer;margin:6px 0}
     <div class="row"><label>色差阈值（无 alpha 时）</label><input id="color" value="26"></div>
     <div class="row"><label>最小面积</label><input id="min_area" value="55"></div>
     <div class="row"><label>层数上限</label><input id="layers" value="6"></div>
+        <div class="row"><label>描边色数（整图描边用）</label><input id="colors" type="number" min="2" max="32" value="8"></div>
     <div class="row"><label>简化档位</label>
       <select id="simplify"><option value="0">0 · 还原（最贴）</option><option value="1">1 · 差不多</option><option value="2" selected>2 · 一般般（默认）</option><option value="3">3 · 敷衍（最少）</option></select></div>
     <div class="row"><label>分块方式</label>
-      <select id="mode"><option value="auto">按位置角色</option><option value="color:coarse">按颜色·粗（二极管）</option><option value="color:mid" selected>按颜色·中</option><option value="color:fine">按颜色·细</option><option value="text:linearc">美术字·老管线（推荐）</option><option value="text:95">美术字·快速档</option></select></div>
+      <select id="mode"><option value="auto">按位置角色</option><option value="color:coarse">按颜色·粗（二极管）</option><option value="color:mid" selected>按颜色·中</option><option value="color:fine">按颜色·细</option>\n        <option value="trace:all">整图描边（每块像素一个形状）</option><option value="text:linearc">美术字·老管线（推荐）</option><option value="text:95">美术字·快速档</option></select></div>
     <div class="row"><label>同色系再分亮暗</label><input type="checkbox" id="lsplit"></div>
     <div class="row"><label>描边按实测宽度规整</label><input type="checkbox" id="stroke"></div>
     <div class="row"><label>美术字分层</label><select id="layering"><option value="merged" selected>合并式（字身/部件/点缀）</option><option value="block">逐块式（字形 + 每条曲线各一层）</option></select></div>
@@ -230,7 +232,7 @@ let cur=null, last=null, busy=false, queue=[], running=false;
 function setStatus(t,cls){const s=$('#status');s.className=cls||'';s.innerHTML=t}
 function params(){return{alpha:+$('#alpha').value,color:+$('#color').value,
  min_area:+$('#min_area').value,layers:+$('#layers').value,
- simplify:+$('#simplify').value,mode:$('#mode').value,light_split:$('#lsplit').checked,stroke:$('#stroke').checked,layering:$('#layering').value,
+ simplify:+$('#simplify').value,mode:$('#mode').value,light_split:$('#lsplit').checked,stroke:$('#stroke').checked,colors:parseInt($('#colors').value||'8',10),layering:$('#layering').value,
  upscale:$('#upscale').value,smooth:$('#smooth').checked}}
 
 function paintQueue(){
@@ -330,14 +332,20 @@ window.addEventListener('paste',e=>{
     }
   }
 });
-$('#path').onclick=()=>{ if(cur) fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({path:cur.dir,how:'folder'})}) };
+$('#path').onclick=()=>{ if(cur) $('#btnDir').onclick() };
 $('#btnPsd').onclick=()=>{ if(!cur)return setStatus('还没生成','err');
   fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({path:cur.psd,how:'open'})}).then(r=>r.json())
-    .then(j=>setStatus(j.ok?'已交给 PS 打开':'打不开：'+j.error,j.ok?'ok':'err')) };
-$('#btnDir').onclick=()=>{ if(cur) fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({path:cur.dir,how:'folder'})}) };
+    .then(j=>setStatus(j.ok?'已交给 PS 打开':'打不开：'+(j.error||'未知原因'),j.ok?'ok':'err'))
+    .catch(e=>setStatus('打不开：连接不上本地服务（窗口关掉了吗）','err')) };
+$('#btnDir').onclick=()=>{
+  if(!cur) return setStatus('还没生成，先拖一张图进来','err');
+  fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({path:cur.dir,how:'folder'})})
+    .then(r=>r.json())
+    .then(j=>setStatus(j.ok?'已在资源管理器里打开':'打不开：'+(j.error||'未知原因'),j.ok?'ok':'err'))
+    .catch(e=>setStatus('打不开：连接不上本地服务（窗口关掉了吗）','err'));
+};
 const q=new URLSearchParams(location.search);
 // 兼容两种写法：URL 编码过的，以及 bat 直接塞进来的原始路径（含反斜杠/中文）
 let rawOpen=q.get('open');
@@ -418,7 +426,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not p or not os.path.exists(p):
                     return self._send(200, json.dumps({"ok": False, "error": "路径不存在"}))
                 if how == "folder":
-                    subprocess.Popen(["explorer", "/select,", p])
+                    # 目录：直接打开这个文件夹；文件：打开所在文件夹并选中
+                    if os.path.isdir(p):
+                        subprocess.Popen(["explorer", os.path.normpath(p)])
+                    else:
+                        subprocess.Popen(["explorer", "/select,", os.path.normpath(p)])
                 else:
                     os.startfile(p)  # noqa: S606
                 return self._send(200, json.dumps({"ok": True}))

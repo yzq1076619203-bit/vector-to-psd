@@ -757,6 +757,118 @@ def build_spec(*args, **kwargs):
     return spec, im
 
 
+def build_spec_trace(path, colors=6, min_area=10, ss=2, simplify=2,
+                     smooth=True, max_regions=200, alpha_thr=150, color_thr=26):
+    """整图描边：把 PNG 里所有看得见的像素沿边缘描成形状。
+
+    做法分两步：
+      ① 底层形状 —— 可见像素先去毛边/碎点，再描外轮廓（含孔洞），保证全覆盖
+      ② 细节色块 —— 颜色量化后，只把「够大 + 和底层颜色差得明显」的块单独成层
+    这样不会因为渐变光晕被切成上百条细条。
+    """
+    global _LAST_IMG
+    im = load_rgba(path)
+    W, H = im.size
+    big = im.resize((W * ss, H * ss), Image.LANCZOS)
+    arr = np.asarray(big).astype(np.float32)
+    rgb = arr[:, :, :3]
+    a = arr[:, :, 3] / 255.0
+    # 主体按 alpha_thr（默认 150）判可见，光晕不会变成实心团
+    inside = a > (max(8.0, float(alpha_thr)) / 255.0)
+    if inside.mean() < 0.004:
+        m1, _ = build_mask(im, alpha_thr, color_thr, ss=ss)
+        inside = m1 > 127
+    if int(inside.sum()) < 32:
+        return None, im
+
+    vis = int(inside.sum())
+    min_base = max(16, int(vis * 0.0008))
+    min_detail = max(16, int(vis * 0.004))
+
+    # ---------- ① 底层 ----------
+    m8 = (inside.astype(np.uint8) * 255)
+    k3 = np.ones((3, 3), np.uint8)
+    m8 = cv2.morphologyEx(m8, cv2.MORPH_CLOSE, k3)   # 补毛边小洞
+    m8 = cv2.morphologyEx(m8, cv2.MORPH_OPEN, k3)    # 去毛刺
+    layers = []
+    n0, cc0, st0, _ = cv2.connectedComponentsWithStats(m8, 8)
+    for k in range(1, n0):
+        area = int(st0[k, cv2.CC_STAT_AREA])
+        if area < min_base:
+            continue
+        part = (cc0 == k)
+        rings = trace_group(part, ss, do_smooth=smooth, geometry=False,
+                            simplify=simplify, k=1.0)
+        if not rings:
+            continue
+        c = tuple(int(round(v)) for v in np.median(rgb[part], axis=0))
+        layers.append({
+            "name": "底层·色#%02x%02x%02x" % c,
+            "rings": rings, "color": c, "_area": area,
+            "knots": sum(len(r["knots"]) for r in rings),
+            "corner": sum(1 for r in rings for kk in r["knots"] if kk[3] == "corner"),
+            "subpaths": len(rings),
+        })
+    if not layers:
+        return None, im
+    base_cols = [L["color"] for L in layers]
+    base_areas = sorted((L["_area"] for L in layers), reverse=True)
+    base_main = base_cols[0] if base_cols else (128, 128, 128)
+
+    # ---------- ② 细节色块 ----------
+    qim = big.convert("RGB").quantize(colors=max(2, int(colors)), method=Image.MEDIANCUT)
+    lab = np.asarray(qim).astype(np.int32)
+    pal = qim.getpalette() or []
+    detail = []
+    for ci in np.unique(lab[inside]):
+        m = ((lab == ci) & inside)
+        if int(m.sum()) < min_detail:
+            continue
+        pc = tuple(int(round(v)) for v in rgb[m].mean(axis=0))
+        # 和底层主色差不多的块不重复出层（否则就是同一块又描一遍）
+        if abs(pc[0] - base_main[0]) + abs(pc[1] - base_main[1]) + abs(pc[2] - base_main[2]) < 42:
+            continue
+        n, cc, st, _ = cv2.connectedComponentsWithStats((m.astype(np.uint8) * 255), 8)
+        for k in range(1, n):
+            area = int(st[k, cv2.CC_STAT_AREA])
+            if area < min_detail:
+                continue
+            part = (cc == k)
+            rings = trace_group(part, ss, do_smooth=smooth, geometry=True,
+                                simplify=simplify, k=1.0)
+            if not rings:
+                continue
+            c = tuple(int(round(v)) for v in rgb[part].mean(axis=0))
+            detail.append({
+                "name": "细节·色#%02x%02x%02x" % c,
+                "rings": rings, "color": c, "_area": area,
+                "knots": sum(len(r["knots"]) for r in rings),
+                "corner": sum(1 for r in rings for kk in r["knots"] if kk[3] == "corner"),
+                "subpaths": len(rings),
+            })
+
+    # 大的先出，小的叠在上面；细节优先于底层之外的最大块
+    detail.sort(key=lambda L: -L["_area"])
+    layers.sort(key=lambda L: -L["_area"])
+    out_layers = layers + detail[:max(0, int(max_regions) - len(layers))]
+    for L in out_layers:
+        L.pop("_area", None)
+
+    # 同名加序号
+    seen = {}
+    for L in out_layers:
+        nm = L["name"]
+        seen[nm] = seen.get(nm, 0) + 1
+        if seen[nm] > 1:
+            L["name"] = "%s-%d" % (nm, seen[nm])
+
+    spec = {"size": [W, H], "ss": ss, "layers": out_layers,
+            "meta": {"mode": "trace:all", "colors": int(colors),
+                     "base": len(layers), "detail": len(out_layers) - len(layers),
+                     "regions": len(out_layers)}}
+    return spec, im
+
+
 def _band_stats(mask_c, ss):
     """细带判定：返回 (厚度px, 骨架长/厚) 或 (None, 0)。"""
     from skimage.morphology import skeletonize
@@ -863,7 +975,7 @@ def regularize_strokes(spec, im, ss=2, max_thick=6.0, min_ratio=6.0, min_iou=0.5
 def _build_spec_inner(path, ss=None, alpha_thr=150, color_thr=26, min_area=55, layering='merged',
                max_layers=6, do_smooth=True, simplify=2, mode="auto",
                upscale="auto", pattern=False, light_split=False,
-               stroke_fix=False):
+               stroke_fix=False, colors=8):
     global _LAST_IMG
     if isinstance(mode, str) and "linearc" in mode:
         _p2 = mode.split(":")[1] if ":" in mode else "95"
@@ -877,6 +989,11 @@ def _build_spec_inner(path, ss=None, alpha_thr=150, color_thr=26, min_area=55, l
                              layering=str(layering))
         if sp[0] is not None and stroke_fix:
             regularize_strokes(sp[0], sp[1], ss or 2)
+        return sp
+    if isinstance(mode, str) and mode.startswith("trace"):
+        sp = build_spec_trace(path, colors=int(colors or 8), ss=ss or 2,
+                              simplify=simplify, smooth=do_smooth,
+                              alpha_thr=alpha_thr, color_thr=color_thr)
         return sp
     if isinstance(mode, str) and mode.startswith("color"):
         lvl = mode.split(":")[1] if ":" in mode else "mid"
